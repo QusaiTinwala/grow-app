@@ -1,0 +1,65 @@
+// Local database (IndexedDB). Everything is stored only on this phone.
+//
+// To add a new kind of data in the future: add a line to SCHEMA and bump VERSION.
+// Existing data is never touched by an upgrade; missing stores/indexes are simply created.
+
+const NAME = 'grow-db';
+const VERSION = 1;
+
+// [store name, options, indexes]
+const SCHEMA = [
+  ['days', { keyPath: 'date' }],                                   // one record per day: food, sleep, weight, journal…
+  ['workouts', { keyPath: 'id', autoIncrement: true }, ['date']],
+  ['money', { keyPath: 'id', autoIncrement: true }, ['date']],
+  ['todos', { keyPath: 'id', autoIncrement: true }],
+  ['goals', { keyPath: 'id', autoIncrement: true }],
+  ['habits', { keyPath: 'id', autoIncrement: true }],               // bad habits to quit
+  ['photos', { keyPath: 'id', autoIncrement: true }, ['date']],
+  ['routines', { keyPath: 'id', autoIncrement: true }],
+  ['kv', { keyPath: 'k' }],                                        // settings + encrypted Discipline data
+];
+export const STORES = SCHEMA.map(s => s[0]);
+
+let _db;
+function open() {
+  return (_db ??= new Promise((resolve, reject) => {
+    const r = indexedDB.open(NAME, VERSION);
+    r.onupgradeneeded = () => {
+      const d = r.result;
+      for (const [name, opts, idx = []] of SCHEMA) {
+        const os = d.objectStoreNames.contains(name) ? r.transaction.objectStore(name) : d.createObjectStore(name, opts);
+        for (const i of idx) if (!os.indexNames.contains(i)) os.createIndex(i, i);
+      }
+    };
+    r.onsuccess = () => resolve(r.result);
+    r.onerror = () => reject(r.error);
+  }));
+}
+
+const req = r => new Promise((res, rej) => { r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); });
+const os = async (name, mode = 'readonly') => (await open()).transaction(name, mode).objectStore(name);
+
+export const db = {
+  get: async (s, key) => req((await os(s)).get(key)),
+  all: async s => req((await os(s)).getAll()),
+  byIndex: async (s, index, value) => req((await os(s)).index(index).getAll(value)),
+  count: async (s, index, value) => req((await os(s)).index(index).count(value)),
+  async put(s, value) {
+    if (value.id === undefined || value.id === null) delete value.id;
+    return req((await os(s, 'readwrite')).put(value));
+  },
+  del: async (s, key) => req((await os(s, 'readwrite')).delete(key)),
+  clear: async s => req((await os(s, 'readwrite')).clear()),
+  // all values of an index (e.g. the dates of every photo) without loading the records
+  async indexKeys(s, index) {
+    const store = await os(s);
+    return new Promise((res, rej) => {
+      const out = [];
+      const c = store.index(index).openKeyCursor();
+      c.onsuccess = () => { const cur = c.result; if (cur) { out.push(cur.key); cur.continue(); } else res(out); };
+      c.onerror = () => rej(c.error);
+    });
+  },
+  async getKV(k, def) { const r = await db.get('kv', k); return r ? r.v : def; },
+  setKV: (k, v) => db.put('kv', { k, v }),
+};

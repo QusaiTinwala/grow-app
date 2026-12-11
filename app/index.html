@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html lang="en" class="t-midnight">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+<meta name="theme-color" content="#0e1116">
+<meta name="description" content="Track workouts, food, sleep, money, habits and goals — privately, on your phone.">
+<title>Grow</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<link rel="stylesheet" href="css/app.css">
+<script>try { document.documentElement.className = 't-' + (localStorage.getItem('theme') || 'midnight') } catch (e) {}</script>
+</head>
+<body>
+<main id="view"></main>
+<nav id="nav"></nav>
+<div id="sheets"></div>
+<div id="toast" role="status"></div>
+<button id="update" hidden>✨ Update ready — tap to refresh</button>
+<script type="module" src="js/app.js"></script>
+</body>
+</html>

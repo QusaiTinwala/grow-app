@@ -1,0 +1,3 @@
+{ "name": "grow-tools", "private": true, "type": "module",
+  "scripts": { "icons": "node build-icons.mjs" },
+  "devDependencies": { "lucide-static": "^1.90.0" } }
