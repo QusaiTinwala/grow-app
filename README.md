@@ -25,7 +25,7 @@ mockups/             ← the original layout mockups
 ## Making changes
 1. Edit the files in `app/`.
 2. Test locally: `python3 -m http.server 8765 --directory app`, then `node tools/smoke-test.mjs`.
-3. **Bump the version** in `app/sw.js` (`CACHE`) and `app/js/version.js` so phones pick up the update.
-4. Publish. The phone shows "Update ready — tap to refresh" next time it's online.
+3. Commit and push to `main`. GitHub publishes it automatically (`.github/workflows/publish.yml`) and stamps a new cache version, so phones pick up the update. Bump `app/js/version.js` for big releases.
+4. The phone shows "Update ready — tap to refresh" next time it's online.
 
 Your data is never touched by an app update. Still, make a backup from Settings before big changes.
