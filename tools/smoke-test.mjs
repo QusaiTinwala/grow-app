@@ -5,9 +5,11 @@ const { chromium } = createRequire(import.meta.url)('playwright');
 const URL = 'http://localhost:8765/';
 const shots = process.argv[2];
 const errors = [];
-const b = await chromium.launch({ args: ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream'] });
-const ctx = await b.newContext({ permissions: ['microphone'], viewport: { width: 360, height: 780 }, deviceScaleFactor: shots ? 2 : 1, isMobile: true, hasTouch: true, acceptDownloads: true });
+const b = await chromium.launch();
+const ctx = await b.newContext({ viewport: { width: 360, height: 780 }, deviceScaleFactor: shots ? 2 : 1, isMobile: true, hasTouch: true, acceptDownloads: true });
 const p = await ctx.newPage();
+// The app must never touch the microphone.
+await p.addInitScript(() => { if (navigator.mediaDevices) navigator.mediaDevices.getUserMedia = () => { console.error('MIC REQUESTED'); return Promise.reject(new Error('blocked')); }; });
 p.on('pageerror', e => errors.push('pageerror: ' + e.message));
 p.on('console', m => { if (m.type() === 'error') errors.push('console: ' + m.text()); });
 p.on('dialog', async d => { const m = d.message(); await d.accept(m.includes('routine') ? 'Morning Push' : m.includes('ERASE') ? 'ERASE' : m.includes('goal (days)') ? '30' : undefined); });
@@ -113,13 +115,14 @@ await step('08-goals');
 await tap('.goal'); await tap('[data-act=step][data-n="1"]'); await step('09-goal-detail'); await tap('[data-act=save]');
 
 // Speak
-await p.goto(URL + '#/speak'); await p.waitForSelector('.recbtn');
+await p.goto(URL + '#/speak'); await p.waitForSelector('[data-act=tick]');
 await tap('[data-act=lang][data-v=both]'); await step('16-speak');
-await tap('[data-act=start]'); await p.waitForTimeout(4200); await step('17-speak-recording');
-await tap('[data-act=stop]'); await p.waitForSelector(`${sheet} audio`, { timeout: 5000 }).catch(() => errors.push('no recording playback'));
-await tap(`${sheet} [data-group=clarity] [data-v="4"]`); await tap(`${sheet} [data-group=confidence] [data-v="3"]`); await tap(`${sheet} [data-v=some]`);
-await p.fill(`${sheet} [name=note]`, 'Slow down'); await tap(`${sheet} [data-act=save]`); await p.waitForTimeout(400);
-if ((await p.locator('.sess').count()) !== 1) errors.push('speech session not saved');
+await tap('[data-act=tick]'); await p.waitForSelector('[data-act=undo]');
+if ((await p.locator('.sess').count()) !== 1) errors.push('practice tick not saved');
+await step('17-speak-ticked');
+await tap('[data-act=undo]'); await p.waitForSelector('[data-act=tick]');
+if ((await p.locator('.sess').count()) !== 0) errors.push('undo did not remove tick');
+await tap('[data-act=tick]'); await p.waitForSelector('[data-act=undo]');
 await step('18-speak-saved');
 // Name + home with goals
 await p.goto(URL + '#/settings'); await p.waitForSelector('[data-in=name]'); await p.fill('[data-in=name]', 'Qusai'); await p.waitForTimeout(600);

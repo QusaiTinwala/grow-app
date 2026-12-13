@@ -4,7 +4,7 @@ import { db } from '../db.js';
 import { icon } from '../icons.js';
 import { rerender, replaceRoute, go } from '../core.js';
 import { WTYPES, woSummary } from '../data.js';
-import { esc, today, thisMonth, addMonths, fmtMonth, fmtDay, fmtMins, inr, sum, pad } from '../util.js';
+import { esc, today, thisMonth, addMonths, fmtMonth, fmtDay, fmtMins, inr, sum, pad, plural } from '../util.js';
 
 let ym = thisMonth(), sel = null;
 
@@ -44,7 +44,7 @@ export const calendarScreen = {
       spent && L('wallet', 'Spent', inr(spent)),
       earned && L('trending-up', 'Earned', inr(earned)),
       photoSet.has(sel) && L('camera', 'Photo', 'Added'),
-      speakSet.has(sel) && L('mic', 'Speaking practice', fmtMins(sum(speech.filter(x => x.date === sel), x => x.secs) / 60 || 1)),
+      speakSet.has(sel) && L('mic', 'Speaking practice', plural(speech.filter(x => x.date === sel).length, 'topic')),
       rec.journal?.trim() && L('notebook-pen', 'Journal', `“${esc(rec.journal.trim().slice(0, 28))}${rec.journal.trim().length > 28 ? '…' : ''}”`),
       rec.wins?.length && L('trophy', 'Wins', rec.wins.length),
       rec.newThings?.length && L('sparkles', 'New things', rec.newThings.length),
