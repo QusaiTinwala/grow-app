@@ -7,7 +7,7 @@ import { esc, today, fmtLong, fmtDay, greeting, fmtMins, inr, diffDays, sum, add
 import * as S from '../sheets.js';
 import { txSheet, dueSips, recordSip } from './money.js';
 import { progress } from './goals.js';
-import { currentQuote, nextQuote } from '../quotes.js';
+import { getQuote } from '../quotes.js';
 import { exportBackup } from '../backup.js';
 
 // Round log buttons for a date (green ✓ once something is logged)
@@ -51,7 +51,9 @@ async function goalHero() {
 async function quoteCard() {
   const mode = await db.getKV('quoteMode', 'twice');
   if (mode === 'off') return '';
-  return `<div class="quote">${icon('quote')}<p>${esc(currentQuote(mode))}</p><button class="iconbtn sm" data-act="quote-next" aria-label="Another quote">${icon('refresh-cw')}</button></div>`;
+  const q = await getQuote(mode);
+  return `<div class="quote">${icon('quote')}<div class="qt"><p>${esc(q.text)}</p>${q.by ? `<small>— ${esc(q.by)}</small>` : ''}</div>
+    <button class="iconbtn sm" data-act="quote-next" aria-label="Another quote">${icon('refresh-cw')}</button></div>`;
 }
 
 async function sipBanner() {
@@ -145,7 +147,7 @@ const commonActions = {
   'habit-add': () => S.habitNewSheet(),
   'habit-open': el => S.habitSheet(+el.dataset.id),
   'backup-now': () => exportBackup(),
-  'quote-next': () => { nextQuote(); rerender(); },
+  async 'quote-next'() { await getQuote(await db.getKV('quoteMode', 'twice'), true); rerender(); },
   async 'sip-record'(el) { await recordSip(+el.dataset.id); rerender(); },
 };
 let curDate = null;

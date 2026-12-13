@@ -6,6 +6,7 @@ import { MODULES, getModules, setModule } from '../data.js';
 import { exportBackup, shareBackup, canShare, importBackup } from '../backup.js';
 import { today, diffDays, esc, debounce } from '../util.js';
 import { APP_VERSION } from '../version.js';
+import { TOTAL_QUOTES } from '../quotes.js';
 
 export const THEMES = [
   ['midnight', 'Midnight', '#0e1116', '#4f8cff', '#232835'],
@@ -39,6 +40,7 @@ export const settingsScreen = {
         <input class="input" data-in="name" value="${esc(await db.getKV('name', ''))}" placeholder="e.g. Qusai" autocomplete="off">
         <div class="flabel">Motivational quote on the home screen</div>
         <div class="opts wrap">${[['twice', 'Morning & night'], ['open', 'Every time I open'], ['off', 'Off']].map(([k, l]) => `<button class="opt ${quoteMode === k ? 'on' : ''}" data-act="qmode" data-v="${k}">${l}</button>`).join('')}</div>
+        <div class="muted small" style="margin-top:8px">${TOTAL_QUOTES} quotes. Each one shows once before any repeats.</div>
       </div>
       <div class="card"><h3>Show in the app</h3>${MODULES.map(([k, l, ic]) => `
         <button class="tg" data-act="mod" data-k="${k}"><span class="l">${icon(ic)}${l}</span><span class="sw2 ${mods[k] ? '' : 'off'}"></span></button>`).join('')}</div>

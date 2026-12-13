@@ -19,6 +19,12 @@ const sheet = '.sheet-wrap.open .sheet';
 
 await p.goto(URL); await p.waitForSelector('.circ');
 await step('01-today-empty');
+// Quotes: tapping refresh 40 times never shows the same quote twice
+{ const shown = new Set([await p.textContent('.quote .qt')]);
+  for (let i = 0; i < 40; i++) { await p.locator('[data-act=quote-next]').click(); await p.waitForTimeout(60); shown.add(await p.textContent('.quote .qt')); }
+  if (shown.size !== 41) errors.push(`quotes repeated: ${shown.size} unique of 41`);
+  await p.reload(); await p.waitForSelector('.quote');
+  if (shown.size && !shown.has(await p.textContent('.quote .qt'))) errors.push('quote changed on reload in morning/night mode'); }
 
 // Workout (calisthenics)
 await tap('[data-act=tile-workout]');

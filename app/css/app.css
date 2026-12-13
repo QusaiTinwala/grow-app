@@ -280,7 +280,8 @@ img.full{width:100%;border-radius:14px;display:block;max-height:65dvh;object-fit
 .lnk{color:var(--accent);font-weight:600}
 .quote{display:flex;gap:10px;align-items:flex-start;background:var(--card);border-radius:16px;padding:12px 10px 12px 14px;margin-bottom:12px}
 .quote>svg{color:var(--accent);width:18px;height:18px;margin-top:2px;flex:none}
-.quote p{flex:1;font-size:14.5px;line-height:1.45;font-style:italic}
+.quote .qt{flex:1;min-width:0}.quote p{font-size:15px;line-height:1.45;font-weight:600}
+.quote small{display:block;margin-top:5px;font-size:12px;color:var(--muted);font-weight:600}
 .quote .iconbtn{width:30px;height:30px;color:var(--muted)}.quote .iconbtn svg{width:15px;height:15px}
 .heros{display:flex;gap:10px;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;margin-bottom:6px}
 .heros::-webkit-scrollbar{display:none}
