@@ -1,10 +1,11 @@
-# Publishes the app (the app/ folder) to GitHub Pages on every push to main.
+# Publishes the app (the app/ folder) to GitHub Pages whenever app/ changes on main.
 # Each publish stamps a new cache version into sw.js, so installed phones
 # automatically get "Update ready — tap to refresh". Your data on the phone is never touched.
 name: Publish app
 on:
   push:
     branches: [main]
+    paths: ['app/**']        # only publish when the app itself changes
   workflow_dispatch:
 permissions:
   contents: read
