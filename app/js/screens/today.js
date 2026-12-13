@@ -78,24 +78,34 @@ export const tileActions = {
 let todoTab = 'today';
 const planDay = t => t.day || t.created;
 
+const isDaily = t => !!t.daily;
+const dailyDone = (t, d) => (t.doneOn || []).includes(d);
+
 async function todoCard(date) {
-  const [todos, goals] = await Promise.all([db.all('todos'), db.all('goals')]);
+  const [all, goals] = await Promise.all([db.all('todos'), db.all('goals')]);
   const gmap = Object.fromEntries(goals.map(g => [g.id, g]));
   const tom = addDays(date, 1);
+  const daily = all.filter(t => isDaily(t) && t.created <= date).sort((a, b) => a.id - b.id);
+  const todos = all.filter(t => !isDaily(t));
   const byDay = (a, b) => planDay(a).localeCompare(planDay(b)) || a.id - b.id;
   // Unfinished tasks from earlier days move to today
   for (const t of todos) if (!t.done && planDay(t) < date) { t.day = date; await db.put('todos', t); }
-  const todayList = todos.filter(t => (!t.done && planDay(t) <= date) || t.done === date)
-    .sort((a, b) => (!!a.done - !!b.done) || byDay(a, b));
+  const isDone = t => isDaily(t) ? dailyDone(t, date) : !!t.done;
+  const todayList = [...daily, ...todos.filter(t => (!t.done && planDay(t) <= date) || t.done === date)]
+    .sort((a, b) => (isDone(a) - isDone(b)) || (isDaily(b) - isDaily(a)) || byDay(a, b));
   const ahead = todos.filter(t => !t.done && planDay(t) > date).sort(byDay);
   const tomList = ahead.filter(t => planDay(t) === tom), later = ahead.filter(t => planDay(t) > tom);
-  const doneN = todayList.filter(t => t.done).length;
-  const row = t => {
-    const tags = [], d = planDay(t);
-    if (d > tom) tags.push(`<em class="old">${fmtDay(d, { weekday: 'short', day: 'numeric', month: 'short' })}</em>`);
+  const doneN = todayList.filter(isDone).length;
+  const row = (t, preview) => {
+    const tags = [], d = planDay(t), on = !preview && isDone(t);
+    if (isDaily(t)) {
+      const n = streak(new Set(t.doneOn || []), date);
+      tags.push(`<em class="old">${icon('repeat')}${n >= 2 ? `${n} days` : 'Daily'}</em>`);
+    } else if (d > tom) tags.push(`<em class="old">${fmtDay(d, { weekday: 'short', day: 'numeric', month: 'short' })}</em>`);
     if (t.goalId && gmap[t.goalId]) tags.push(`<em>${icon('target')}${esc(gmap[t.goalId].title)}</em>`);
-    return `<div class="todo ${t.done ? 'done' : ''}">
-      <button class="cb ${t.done ? 'on' : ''}" data-act="todo-toggle" data-id="${t.id}" aria-label="Done">${t.done ? icon('check') : ''}</button>
+    const cb = preview ? `<span class="cb off">${icon('repeat')}</span>`
+      : `<button class="cb ${on ? 'on' : ''}" data-act="todo-toggle" data-id="${t.id}" aria-label="Done">${on ? icon('check') : ''}</button>`;
+    return `<div class="todo ${on ? 'done' : ''}">${cb}
       <button class="tt" data-act="todo-edit" data-id="${t.id}">${esc(t.text)}</button>${tags.join('')}</div>`;
   };
   const tab = todoTab;
@@ -104,11 +114,12 @@ async function todoCard(date) {
       <button class="${tab === 'today' ? 'on' : ''}" data-act="todo-tab" data-v="today">Today${todayList.length ? ` <small>${doneN}/${todayList.length}</small>` : ''}</button>
       <button class="${tab === 'tomorrow' ? 'on' : ''}" data-act="todo-tab" data-v="tomorrow">Tomorrow${ahead.length ? ` <small>${ahead.length}</small>` : ''}</button></div>`;
   const body = tab === 'today'
-    ? `${todayList.map(row).join('') || '<div class="empty">No tasks for today.</div>'}
+    ? `${todayList.map(t => row(t)).join('') || '<div class="empty">No tasks for today.</div>'}
        <div class="row"><button class="add" data-act="todo-add">${icon('plus')} Add task</button>
        ${evening && !tomList.length ? `<button class="link-btn" data-act="todo-tab" data-v="tomorrow">Plan tomorrow ${icon('chevron-right')}</button>` : ''}</div>`
-    : `${tomList.map(row).join('') || `<div class="empty">Nothing planned for ${fmtDay(tom, { weekday: 'long' })} yet. Plan it tonight, wake up and execute.</div>`}
-       ${later.length ? `<div class="flabel">Later</div>${later.map(row).join('')}` : ''}
+    : `${tomList.map(t => row(t)).join('') || `<div class="empty">Nothing extra planned for ${fmtDay(tom, { weekday: 'long' })} yet. Plan it tonight, wake up and execute.</div>`}
+       ${later.length ? `<div class="flabel">Later</div>${later.map(t => row(t)).join('')}` : ''}
+       ${daily.length ? `<div class="flabel">Every day (added automatically)</div>${daily.map(t => row(t, true)).join('')}` : ''}
        <button class="add" data-act="todo-add" data-day="${tom}">${icon('plus')} Add task for tomorrow</button>`;
   return `<div class="card plan">${tabs}${body}</div>`;
 }
@@ -136,8 +147,12 @@ async function backupBanner() {
 const commonActions = {
   ...tileActions,
   async 'todo-toggle'(el) {
-    const t = await db.get('todos', +el.dataset.id);
-    t.done = t.done ? null : (curDate || today());
+    const t = await db.get('todos', +el.dataset.id), d = curDate || today();
+    if (t.daily) {
+      const set = new Set(t.doneOn || []);
+      set.has(d) ? set.delete(d) : set.add(d);
+      t.doneOn = [...set].sort();
+    } else t.done = t.done ? null : d;
     await db.put('todos', t);
     rerender();
   },

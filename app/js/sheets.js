@@ -131,12 +131,12 @@ export async function todoSheet(todo, day) {
   const t = todo || { text: '', created: t0, day: day || t0, done: null, goalId: null };
   const goals = (await db.all('goals')).filter(g => !g.done);
   const planned = t.day || t.created;
-  const when0 = planned <= t0 ? t0 : planned === tom ? tom : 'other';
+  const when0 = t.daily ? 'daily' : planned <= t0 ? t0 : planned === tom ? tom : 'other';
   openSheet({
     html: `${head(t.id ? 'Edit task' : 'New task')}
       <input class="input" name="text" placeholder="What do you want to get done?" value="${esc(t.text)}" autocomplete="off">
       <div class="flabel">When</div>
-      ${options('when', [[t0, 'Today'], [tom, 'Tomorrow'], ['other', 'Pick a date']], when0)}
+      ${options('when', [[t0, 'Today'], [tom, 'Tomorrow'], ['daily', `${icon('repeat')} Every day`], ['other', 'Pick a date']], when0, 'wrap')}
       <input class="input" type="date" name="day" min="${t0}" value="${planned > tom ? planned : addDays(t0, 2)}" style="margin-top:8px;${when0 === 'other' ? '' : 'display:none'}">
       ${goals.length ? `<div class="flabel">Part of a goal? (optional)</div>${options('goal', goals.map(g => [g.id, esc(g.title)]), t.goalId ?? '', 'toggle wrap')}` : ''}
       ${buttons(t.id ? `<button class="btn ghost danger" data-act="del">${icon('trash-2')}</button>` : '')}`,
@@ -153,17 +153,23 @@ export async function todoSheet(todo, day) {
         t.text = val(el, 'text');
         if (!t.text) return toast('Type a task');
         const when = pick(el, 'when');
-        if (when !== when0 || when === 'other') {
+        if (when === 'daily') {
+          if (!t.daily) { t.daily = true; t.doneOn = t.done ? [t.done] : []; t.done = null; t.created = t0; delete t.day; }
+        } else if (when !== when0 || when === 'other') {
           const d = when === 'other' ? val(el, 'day') : when;
           if (!d) return toast('Pick a date');
+          if (t.daily) { t.daily = false; t.done = null; delete t.doneOn; }
           t.day = d < t0 ? t0 : d;
         }
         t.goalId = num(pick(el, 'goal'));
         await db.put('todos', t);
         const d = t.day || t.created;
-        done(`${todo ? 'Task updated' : 'Task added'}${d === tom ? ' for tomorrow' : d > tom ? ` for ${fmtDay(d)}` : ''}`);
+        done(`${todo ? 'Task updated' : 'Task added'}${t.daily ? ' — it will show up every day' : d === tom ? ' for tomorrow' : d > tom ? ` for ${fmtDay(d)}` : ''}`);
       },
-      async del() { await db.del('todos', t.id); done('Task deleted'); },
+      async del() {
+        if (t.daily && !confirm('Stop this daily task? It will no longer show up every day.')) return;
+        await db.del('todos', t.id); done('Task deleted');
+      },
     },
   });
 }

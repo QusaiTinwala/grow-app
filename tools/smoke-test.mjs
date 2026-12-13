@@ -94,6 +94,27 @@ await p.evaluate(() => new Promise(res => { const r = indexedDB.open('grow-db');
 await p.reload(); await p.waitForSelector('.plan');
 if (!(await p.textContent('.plan')).includes('Old unfinished task')) errors.push('carried-over task missing from today');
 if (await p.locator('.plan em.old').count()) errors.push('carried-over task still has a date label');
+// Daily tasks: one made in the sheet, one that existed for the last two days (done both days)
+await tap('[data-act=todo-add]'); await p.fill(`${sheet} [name=text]`, '100 push-ups'); await tap(`${sheet} [data-group=when] [data-v=daily]`); await tap(`${sheet} [data-act=save]`);
+await p.evaluate(() => new Promise(res => { const r = indexedDB.open('grow-db'); r.onsuccess = () => {
+  const ymd = n => { const d = new Date(); d.setDate(d.getDate() - n); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+  const tx = r.result.transaction('todos', 'readwrite'); tx.objectStore('todos').add({ text: 'Meditate 10 min', created: ymd(3), daily: true, doneOn: [ymd(2), ymd(1)], goalId: null }); tx.oncomplete = () => { r.result.close(); res(); }; }; }));
+await p.reload(); await p.waitForSelector('.plan');
+{ const med = p.locator('.plan .todo', { hasText: 'Meditate 10 min' });
+  if (!(await med.count())) errors.push('daily task did not appear today');
+  else {
+    if (await med.locator('.cb.on').count()) errors.push('daily task should start unticked');
+    if (!(await med.textContent()).includes('2 days')) errors.push('daily streak tag missing');
+    await med.locator('.cb').click(); await p.waitForTimeout(300);
+    const med2 = p.locator('.plan .todo', { hasText: 'Meditate 10 min' });
+    if (!(await med2.locator('.cb.on').count()) || !(await med2.textContent()).includes('3 days')) errors.push('ticking daily task failed');
+  }
+  if (!(await p.locator('.plan .todo', { hasText: '100 push-ups' }).count())) errors.push('new daily task missing');
+  await step('05c-daily-tasks');
+  await tap('[data-act=todo-tab][data-v=tomorrow]');
+  if ((await p.locator('.plan .cb.off').count()) !== 2) errors.push('daily tasks not previewed in Tomorrow tab');
+  await step('05d-tomorrow-with-daily');
+  await tap('[data-act=todo-tab][data-v=today]'); }
 await tap('[data-act=habit-add]'); await p.fill(`${sheet} [name=name]`, 'Junk food'); await tap(`${sheet} [data-act=save]`);
 await p.waitForTimeout(400);
 await step('06-today-filled');
