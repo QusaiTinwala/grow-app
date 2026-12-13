@@ -20,6 +20,7 @@ export const MODULES = [
   ['meditation', 'Meditation', 'brain'],
   ['screen', 'Screen time', 'smartphone'],
   ['journal', 'Journal', 'notebook-pen'],
+  ['speak', 'Speaking practice', 'mic'],
   ['money', 'Money', 'wallet'],
   ['photos', 'Progress photos', 'camera'],
   ['discipline', 'Discipline', 'shield'],
@@ -53,9 +54,10 @@ export function bestStreak(set) {
   return best;
 }
 export async function loadSets() {
-  const [days, wos] = await Promise.all([db.all('days'), db.all('workouts')]);
+  const [days, wos, speechDates] = await Promise.all([db.all('days'), db.all('workouts'), db.indexKeys('speech', 'date')]);
   return {
     days, wos,
+    speak: new Set(speechDates),
     workout: new Set(wos.map(w => w.date)),
     posture: new Set(wos.filter(w => w.type === 'posture').map(w => w.date)),
     meditation: new Set(days.filter(d => d.meditation > 0).map(d => d.date)),
@@ -109,3 +111,34 @@ export function personalBests(wos) {
   return { ex, longestRun, bestPace, longestSwim };
 }
 export const fmtPB = e => e.mode === 'hold' ? fmtClock(e.v) : `${e.v} reps`;
+
+// ---- Money accounts --------------------------------------------------------
+// A balance = the amount you set + every movement ADDED after you set it.
+// (So entries from before you set up accounts are never counted twice.)
+export const ACCOUNT_TYPES = { savings: ['Savings', 'landmark'], sip: ['SIP / Investments', 'trending-up'], personal: ['Personal', 'wallet'], other: ['Other', 'piggy-bank'] };
+
+export function movement(m, accId, personalId) {
+  if (m.kind === 'transfer') return (m.to === accId ? m.amount : 0) - (m.from === accId ? m.amount : 0);
+  const acc = m.account ?? personalId;
+  if (acc !== accId) return 0;
+  return m.kind === 'income' ? m.amount : m.kind === 'expense' ? -m.amount : 0;
+}
+export function accountState(acc, money, personalId) {
+  let bal = acc.base || 0, sinceValue = 0;
+  for (const m of money) {
+    const mv = movement(m, acc.id, personalId);
+    if (!mv) continue;
+    if ((m.ts || 0) > (acc.baseTs || 0)) bal += mv;
+    if (acc.value != null && (m.ts || 0) > (acc.valueTs || 0)) sinceValue += mv;
+  }
+  const current = acc.value != null ? acc.value + sinceValue : bal;   // SIP: market value if you entered it
+  return { balance: bal, current, gain: acc.value != null ? current - bal : null };
+}
+export async function loadAccounts() {
+  const [accounts, money] = await Promise.all([db.all('accounts'), db.all('money')]);
+  accounts.sort((a, b) => (a.order ?? a.id) - (b.order ?? b.id));
+  const personalId = accounts.find(a => a.type === 'personal')?.id;
+  return { accounts, money, personalId, state: Object.fromEntries(accounts.map(a => [a.id, accountState(a, money, personalId)])) };
+}
+// Is this month's SIP for an account already recorded?
+export const sipDone = (acc, money, ym) => money.some(m => m.kind === 'transfer' && m.sip && m.to === acc.id && m.date.startsWith(ym));

@@ -2,6 +2,11 @@
 
 An offline app for your phone (an installable web app, also called a PWA). It tracks workouts (run, swim, calisthenics, posture), food, sleep, body weight, meditation, screen time, the journal, money (₹), to-dos, goals, bad habits to quit, progress photos and a password-protected Discipline tracker.
 
+**v1.1** adds:
+- a new home screen (goal banner, today's plan, round log buttons, a motivational quote each morning and night)
+- Money **Accounts**: Savings, SIP / Investments, Personal and your own accounts; move money; record the monthly SIP
+- **Speak**: a daily speaking topic in English and Hindi, voice recording and self-rating
+
 All data stays on the phone (in IndexedDB). There are no accounts, no server and no tracking.
 
 ## Install on Android (Samsung S24)

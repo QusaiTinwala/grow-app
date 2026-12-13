@@ -13,9 +13,9 @@ export const calendarScreen = {
   async render(m) {
     ym = m || thisMonth();
     if (!sel || !sel.startsWith(ym)) sel = ym === thisMonth() ? today() : `${ym}-01`;
-    const [days, wos, money, photoDates] = await Promise.all([db.all('days'), db.all('workouts'), db.all('money'), db.indexKeys('photos', 'date')]);
+    const [days, wos, money, photoDates, speech] = await Promise.all([db.all('days'), db.all('workouts'), db.all('money'), db.indexKeys('photos', 'date'), db.all('speech')]);
     const dayMap = Object.fromEntries(days.map(d => [d.date, d]));
-    const woDates = new Set(wos.map(w => w.date)), photoSet = new Set(photoDates);
+    const woDates = new Set(wos.map(w => w.date)), photoSet = new Set(photoDates), speakSet = new Set(speech.map(x => x.date));
 
     const first = new Date(+ym.slice(0, 4), +ym.slice(5, 7) - 1, 1);
     const offset = (first.getDay() + 6) % 7;
@@ -24,7 +24,7 @@ export const calendarScreen = {
     let cells = '<div></div>'.repeat(offset);
     for (let i = 1; i <= nDays; i++) {
       const d = `${ym}-${pad(i)}`, rec = dayMap[d] || {};
-      const dots = [woDates.has(d) && 'k1', rec.meditation > 0 && 'k2', rec.journal?.trim() && 'k3', photoSet.has(d) && 'k4'].filter(Boolean);
+      const dots = [woDates.has(d) && 'k1', rec.meditation > 0 && 'k2', rec.journal?.trim() && 'k3', photoSet.has(d) && 'k4', speakSet.has(d) && 'k5'].filter(Boolean);
       cells += `<button class="d ${d === sel ? 'sel' : ''} ${d === t ? 'today' : ''} ${d > t ? 'fut' : ''}" data-act="sel" data-d="${d}">${i}<span class="dt">${dots.map(k => `<i class="${k}"></i>`).join('')}</span></button>`;
     }
 
@@ -44,6 +44,7 @@ export const calendarScreen = {
       spent && L('wallet', 'Spent', inr(spent)),
       earned && L('trending-up', 'Earned', inr(earned)),
       photoSet.has(sel) && L('camera', 'Photo', 'Added'),
+      speakSet.has(sel) && L('mic', 'Speaking practice', fmtMins(sum(speech.filter(x => x.date === sel), x => x.secs) / 60 || 1)),
       rec.journal?.trim() && L('notebook-pen', 'Journal', `“${esc(rec.journal.trim().slice(0, 28))}${rec.journal.trim().length > 28 ? '…' : ''}”`),
       rec.wins?.length && L('trophy', 'Wins', rec.wins.length),
       rec.newThings?.length && L('sparkles', 'New things', rec.newThings.length),
@@ -54,7 +55,7 @@ export const calendarScreen = {
         <button class="iconbtn sm" data-act="month" data-n="-1">${icon('chevron-left')}</button><span>${fmtMonth(ym, true)}</span>
         <button class="iconbtn sm" data-act="month" data-n="1">${icon('chevron-right')}</button></div></div>
       <div class="cal">${['M', 'T', 'W', 'T', 'F', 'S', 'S'].map(h => `<div class="h">${h}</div>`).join('')}${cells}</div>
-      <div class="legend"><span><i class="k1"></i>Workout</span><span><i class="k2"></i>Meditation</span><span><i class="k3"></i>Journal</span><span><i class="k4"></i>Photo</span></div>
+      <div class="legend"><span><i class="k1"></i>Workout</span><span><i class="k2"></i>Meditation</span><span><i class="k3"></i>Journal</span><span><i class="k4"></i>Photo</span><span><i class="k5"></i>Speak</span></div>
       <div class="card"><h3>${fmtDay(sel, { weekday: 'long', day: 'numeric', month: 'short' })} <button class="link-btn" data-act="open">${sel > t ? '' : lines.length ? 'Open' : 'Add'} ${icon('chevron-right')}</button></h3>
         ${lines.join('') || `<div class="empty">${sel > t ? 'This day is still ahead of you.' : 'Nothing logged this day.'}</div>`}</div>`;
   },

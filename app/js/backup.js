@@ -10,7 +10,7 @@ async function buildFile() {
   const data = {};
   for (const s of STORES) {
     let rows = await db.all(s);
-    if (s === 'photos') rows = await Promise.all(rows.map(async p => ({ ...p, blob: await toDataURL(p.blob) })));
+    rows = await Promise.all(rows.map(async r => r.blob instanceof Blob ? { ...r, blob: await toDataURL(r.blob) } : r));   // photos, voice recordings
     data[s] = rows;
   }
   const json = JSON.stringify({ app: 'grow', format: 1, exported: new Date().toISOString(), data });
@@ -55,7 +55,7 @@ export async function importBackup(file) {
     if (!parsed.data[s]) continue;
     await db.clear(s);
     for (const row of parsed.data[s]) {
-      if (s === 'photos' && typeof row.blob === 'string') row.blob = await fromDataURL(row.blob);
+      if (typeof row.blob === 'string' && row.blob.startsWith('data:')) row.blob = await fromDataURL(row.blob);
       await db.put(s, row);
     }
   }

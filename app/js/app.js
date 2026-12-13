@@ -11,6 +11,7 @@ import { progressScreen } from './screens/progress.js';
 import { photosScreen } from './screens/photos.js';
 import { disciplineScreen } from './screens/discipline.js';
 import { settingsScreen, applyTheme } from './screens/settings.js';
+import { speakScreen } from './screens/speak.js';
 
 // URL → screen.  e.g. #/workout/2026-12-11  →  workoutScreen.render('2026-12-11')
 register('today', todayScreen);
@@ -26,6 +27,7 @@ register('progress', progressScreen);
 register('photos', photosScreen);
 register('discipline', disciplineScreen);
 register('settings', settingsScreen);
+register('speak', speakScreen);
 
 applyTheme(localStorage.getItem('theme') || 'midnight');
 window.addEventListener('hashchange', route);

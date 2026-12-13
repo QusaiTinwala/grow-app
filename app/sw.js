@@ -4,10 +4,10 @@ const CACHE = 'grow-v1.0.0';
 const FILES = [
   './', 'index.html', 'manifest.webmanifest', 'css/app.css',
   'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-maskable-512.png',
-  'js/app.js', 'js/core.js', 'js/db.js', 'js/data.js', 'js/util.js', 'js/icons.js', 'js/sheets.js', 'js/backup.js', 'js/version.js',
+  'js/app.js', 'js/core.js', 'js/db.js', 'js/data.js', 'js/util.js', 'js/icons.js', 'js/sheets.js', 'js/backup.js', 'js/version.js', 'js/quotes.js', 'js/topics.js',
   'js/screens/today.js', 'js/screens/workout.js', 'js/screens/food.js', 'js/screens/journal.js', 'js/screens/money.js',
   'js/screens/calendar.js', 'js/screens/goals.js', 'js/screens/progress.js', 'js/screens/photos.js',
-  'js/screens/discipline.js', 'js/screens/settings.js',
+  'js/screens/discipline.js', 'js/screens/settings.js', 'js/screens/speak.js',
 ];
 self.addEventListener('install', e => e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES))));
 self.addEventListener('activate', e => e.waitUntil(

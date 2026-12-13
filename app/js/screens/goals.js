@@ -11,7 +11,7 @@ const KINDS = [['number', 'Reach a number'], ['steps', 'Steps only'], ['savings'
 export function progress(g, money) {
   const ms = g.milestones || [];
   if (g.kind === 'savings') {
-    const saved = (g.startAmount || 0) + sum(money.filter(m => m.date >= g.created), m => m.kind === 'income' ? m.amount : -m.amount);
+    const saved = (g.startAmount || 0) + sum(money.filter(m => m.date >= g.created), m => m.kind === 'income' ? m.amount : m.kind === 'expense' ? -m.amount : 0);
     return { cur: saved, pct: g.goal ? saved / g.goal : 0, label: `₹${Math.round(Math.max(0, saved)).toLocaleString('en-IN')} of ₹${(g.goal || 0).toLocaleString('en-IN')}` };
   }
   if (g.kind === 'number') return { cur: g.current || 0, pct: g.goal ? (g.current || 0) / g.goal : 0, label: `${g.current || 0} of ${g.goal || '?'} ${esc(g.unit || '')}` };

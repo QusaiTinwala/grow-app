@@ -3,7 +3,9 @@ import fs from 'fs';
 const NAMES = `house calendar-days target wallet chart-line settings dumbbell utensils moon scale brain smartphone
 notebook-pen camera lock lock-open shield footprints waves person-standing flame plus minus check x chevron-left
 chevron-right chevron-down trophy trending-up trending-down sparkles download upload key-round delete trash-2 repeat
-list-checks pencil image columns-2 rotate-ccw refresh-cw info ban share-2 circle-check flag bookmark`.split(/\s+/);
+list-checks pencil image columns-2 rotate-ccw refresh-cw info ban share-2 circle-check flag bookmark
+mic square play pause quote shuffle languages landmark piggy-bank arrow-right-left briefcase hand-coins circle-plus clock
+volume-2 lightbulb star`.split(/\s+/);
 const dir = new URL('./node_modules/lucide-static/icons/', import.meta.url);
 const out = {};
 for (const n of NAMES) {

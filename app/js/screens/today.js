@@ -5,30 +5,58 @@ import { go, replaceRoute, rerender } from '../core.js';
 import { getDay, getModules, loadSets, streak, WTYPES, habitStats, woSummary } from '../data.js';
 import { esc, today, fmtLong, fmtDay, greeting, fmtMins, inr, diffDays, sum, addDays, plural } from '../util.js';
 import * as S from '../sheets.js';
-import { txSheet } from './money.js';
+import { txSheet, dueSips, recordSip } from './money.js';
+import { progress } from './goals.js';
+import { currentQuote, nextQuote } from '../quotes.js';
 import { exportBackup } from '../backup.js';
 
-// The grid of quick-log tiles for a date
-export async function tiles(date, mods) {
-  const [day, wos, tx, photos] = await Promise.all([
-    getDay(date), db.byIndex('workouts', 'date', date), db.byIndex('money', 'date', date), db.count('photos', 'date', date)]);
+// Round log buttons for a date (green ✓ once something is logged)
+export async function logButtons(date, mods) {
+  const [day, wos, tx, photos, speech] = await Promise.all([
+    getDay(date), db.byIndex('workouts', 'date', date), db.byIndex('money', 'date', date), db.count('photos', 'date', date), db.count('speech', 'date', date)]);
   const meals = ['breakfast', 'lunch', 'dinner', 'snacks'].filter(k => day.food?.[k]?.trim()).length;
-  const spent = sum(tx.filter(t => t.kind === 'expense'), t => t.amount);
   const out = [];
-  const t = (key, ic, name, sub, act, ok = false, lock = false) => mods[key] && out.push(
-    `<button class="tile" data-act="${act}" data-date="${date}">${lock ? `<span class="lk">${icon('lock')}</span>` : ''}
-      <span class="ib">${icon(ic)}</span><span><b>${name}</b><span class="${ok ? 'ok' : ''}">${sub}</span></span></button>`);
-  t('workout', 'dumbbell', 'Workout', wos.length ? (wos.length > 1 ? `${wos.length} done ✓` : `${WTYPES[wos[0].type][0]} ✓`) : 'Not yet', 'tile-workout', wos.length > 0);
-  t('food', 'utensils', 'Food', meals ? `${meals} of 4 meals` : 'Tap to add', 'tile-food', meals >= 3);
-  t('sleep', 'moon', 'Sleep', day.sleep ? fmtMins(day.sleep.mins) : 'Tap to add', 'tile-sleep');
-  t('body', 'scale', 'Body weight', day.weight ? `${day.weight} kg` : 'Tap to add', 'tile-body');
-  t('meditation', 'brain', 'Meditate', day.meditation ? `${day.meditation} min ✓` : 'Not yet', 'tile-meditation', !!day.meditation);
-  t('screen', 'smartphone', 'Screen time', day.screen != null ? fmtMins(day.screen) : 'Tap to add', 'tile-screen');
-  t('journal', 'notebook-pen', 'Journal', day.journal?.trim() ? 'Written ✓' : 'Write', 'tile-journal', !!day.journal?.trim());
-  t('money', 'wallet', 'Money', spent ? `${inr(spent)} spent` : 'Add expense', 'tile-money');
-  t('photos', 'camera', 'Photo', photos ? `${photos} added ✓` : 'Add photo', 'tile-photos', photos > 0);
-  t('discipline', 'shield', 'Discipline', 'Private', 'tile-discipline', false, true);
-  return `<div class="grid">${out.join('')}</div>`;
+  const b = (key, ic, label, act, done, title) => mods[key] && out.push(
+    `<button class="lb ${done ? 'done' : ''}" data-act="${act}" data-date="${date}" title="${title || label}"><span class="ib">${icon(done ? 'check' : ic)}</span><span>${label}</span></button>`);
+  b('workout', 'dumbbell', 'Workout', 'tile-workout', wos.length > 0, wos.length ? `${wos.length} workout(s)` : '');
+  b('food', 'utensils', meals ? `Food ${meals}/4` : 'Food', 'tile-food', meals >= 3);
+  b('sleep', 'moon', day.sleep ? fmtMins(day.sleep.mins) : 'Sleep', 'tile-sleep', !!day.sleep);
+  b('body', 'scale', day.weight ? `${day.weight} kg` : 'Weight', 'tile-body', !!day.weight);
+  b('meditation', 'brain', day.meditation ? `${day.meditation} min` : 'Meditate', 'tile-meditation', !!day.meditation);
+  b('screen', 'smartphone', day.screen != null ? fmtMins(day.screen) : 'Screen', 'tile-screen', day.screen != null);
+  b('journal', 'notebook-pen', 'Journal', 'tile-journal', !!day.journal?.trim());
+  b('speak', 'mic', 'Speak', 'tile-speak', speech > 0);
+  b('money', 'wallet', 'Money', 'tile-money', tx.some(t => t.kind !== 'transfer'));
+  b('photos', 'camera', 'Photo', 'tile-photos', photos > 0);
+  b('discipline', 'shield', 'Discipline', 'tile-discipline', false);
+  return `<div class="circ">${out.join('')}</div>`;
+}
+
+// Goal banner(s) at the top — swipe for the next goal
+async function goalHero() {
+  const [goals, money] = await Promise.all([db.all('goals'), db.all('money')]);
+  const active = goals.filter(g => !g.done).sort((a, b) => (a.horizon === b.horizon ? 0 : a.horizon === '6m' ? -1 : 1) || (a.target || '9').localeCompare(b.target || '9'));
+  if (!active.length) return `<button class="hero" data-act="go" data-go="#/goal/new/6m"><small>Why you're doing this</small><h2>Set your first goal</h2>
+    <div class="meta"><span>A clear goal keeps you going on hard days</span>${icon('chevron-right')}</div></button>`;
+  const slides = active.map(g => {
+    const p = progress(g, money), pct = Math.round(Math.max(0, Math.min(1, p.pct)) * 100);
+    const left = g.target ? diffDays(today(), g.target) : null;
+    return `<button class="hero" data-act="go" data-go="#/goal/${g.id}"><small>Why you're doing this</small><h2>${esc(g.title)}</h2>
+      <div class="meta"><span>${p.label}${left != null ? ` · ${left >= 0 ? plural(left, 'day') + ' left' : 'target date passed'}` : ''}</span><b>${pct}%</b></div>
+      <div class="bar"><i style="width:${pct}%"></i></div></button>`;
+  }).join('');
+  return `<div class="heros" id="heros">${slides}</div>${active.length > 1 ? `<div class="hdots" id="hdots">${active.map((_, i) => `<i class="${i ? '' : 'on'}"></i>`).join('')}</div>` : ''}`;
+}
+
+async function quoteCard() {
+  const mode = await db.getKV('quoteMode', 'twice');
+  if (mode === 'off') return '';
+  return `<div class="quote">${icon('quote')}<p>${esc(currentQuote(mode))}</p><button class="iconbtn sm" data-act="quote-next" aria-label="Another quote">${icon('refresh-cw')}</button></div>`;
+}
+
+async function sipBanner() {
+  return (await dueSips()).map(({ acc, from }) => `<div class="banner">${icon('trending-up')}<div><b>SIP due: ${inr(acc.sip.amount)}</b><span>From ${esc(from?.name || 'Savings')} → ${esc(acc.name)}</span></div>
+    <button class="btn sm" data-act="sip-record" data-id="${acc.id}">Record</button></div>`).join('');
 }
 
 export const tileActions = {
@@ -42,6 +70,7 @@ export const tileActions = {
   'tile-money': el => txSheet({ kind: 'expense', date: el.dataset.date }),
   'tile-photos': () => go('#/photos'),
   'tile-discipline': () => go('#/discipline'),
+  'tile-speak': () => go('#/speak'),
 };
 
 async function todoCard(date) {
@@ -58,7 +87,7 @@ async function todoCard(date) {
       <button class="cb ${t.done ? 'on' : ''}" data-act="todo-toggle" data-id="${t.id}" aria-label="Done">${t.done ? icon('check') : ''}</button>
       <button class="tt" data-act="todo-edit" data-id="${t.id}">${esc(t.text)}</button>${tags.join('')}</div>`;
   }).join('');
-  return `<div class="card"><h3>To-do today ${list.length ? `<small class="muted">${doneN} of ${list.length}</small>` : ''}</h3>
+  return `<div class="card"><h3>Today's plan ${list.length ? `<small class="lnk">${doneN} of ${list.length}</small>` : ''}</h3>
     ${rows || '<div class="empty">No tasks yet.</div>'}
     <button class="add" data-act="todo-add">${icon('plus')} Add task</button></div>`;
 }
@@ -96,6 +125,8 @@ const commonActions = {
   'habit-add': () => S.habitNewSheet(),
   'habit-open': el => S.habitSheet(+el.dataset.id),
   'backup-now': () => exportBackup(),
+  'quote-next': () => { nextQuote(); rerender(); },
+  async 'sip-record'(el) { await recordSip(+el.dataset.id); rerender(); },
 };
 let curDate = null;
 
@@ -105,17 +136,28 @@ export const todayScreen = {
     const date = curDate = today();
     const mods = await getModules();
     const sets = await loadSets();
-    const chips = [['workout', 'Workout', mods.workout], ['meditation', 'Meditation', mods.meditation], ['posture', 'Posture', mods.workout], ['journal', 'Journal', mods.journal], ['body', 'Weigh-in', mods.body]]
+    const name = (await db.getKV('name', '')).trim();
+    const chips = [['workout', 'Workout', mods.workout], ['meditation', 'Meditation', mods.meditation], ['posture', 'Posture', mods.workout], ['journal', 'Journal', mods.journal], ['speak', 'Speaking', mods.speak], ['body', 'Weigh-in', mods.body]]
       .filter(c => c[2]).map(([k, l]) => `<div class="chip">${icon('flame')}${streak(sets[k])} <span>${l}</span></div>`).join('');
     return `
-      <div class="hdr"><div><div class="sub">${fmtLong(date)}</div><h1>${greeting()}</h1></div>
+      <div class="hdr"><div><div class="sub">${fmtLong(date)}</div><h1>${greeting()}${name ? `, ${esc(name)}` : ''}</h1></div>
         <button class="iconbtn" data-act="go" data-go="#/settings" aria-label="Settings">${icon('settings')}</button></div>
+      ${await quoteCard()}
       ${await backupBanner()}
-      <div class="chips">${chips}</div>
-      <div class="sec">Quick log</div>
-      ${await tiles(date, mods)}
+      ${mods.money ? await sipBanner() : ''}
+      ${await goalHero()}
       ${mods.todo ? await todoCard(date) : ''}
-      ${mods.quit ? await quitCard() : ''}`;
+      <div class="sec">Log</div>
+      ${await logButtons(date, mods)}
+      ${mods.quit ? await quitCard() : ''}
+      <div class="sec">Streaks</div><div class="chips">${chips}</div>`;
+  },
+  mount(root) {
+    const h = root.querySelector('#heros'), d = root.querySelector('#hdots');
+    if (h && d) h.addEventListener('scroll', () => {
+      const i = Math.round(h.scrollLeft / h.clientWidth);
+      d.querySelectorAll('i').forEach((x, j) => x.classList.toggle('on', i === j));
+    }, { passive: true });
   },
   actions: commonActions,
 };
@@ -132,7 +174,7 @@ export const dayScreen = {
         <div style="flex:1"><div class="sub">${date === today() ? 'Today' : diffDays(date, today()) === 1 ? 'Yesterday' : fmtDay(date, { year: 'numeric' })}</div><h1>${fmtDay(date, { weekday: 'long', day: 'numeric', month: 'short' })}</h1></div>
         <button class="iconbtn" data-act="day-move" data-n="-1" aria-label="Previous day">${icon('chevron-left')}</button>
         <button class="iconbtn" data-act="day-move" data-n="1" aria-label="Next day">${icon('chevron-right')}</button></div>
-      ${await tiles(date, mods)}
+      ${await logButtons(date, mods)}
       ${wos.length ? `<div class="card"><h3>Workouts</h3>${wos.map(w => `<button class="dl" data-act="go" data-go="#/workout/${date}/${w.id}">${icon(WTYPES[w.type][1])} ${WTYPES[w.type][0]}<span>${woSummary(w)}</span></button>`).join('')}</div>` : ''}
       ${day.journal?.trim() ? `<div class="card"><h3>Journal</h3><div class="snippet">${esc(day.journal)}</div></div>` : ''}`;
   },

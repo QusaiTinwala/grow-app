@@ -4,7 +4,7 @@
 // Existing data is never touched by an upgrade; missing stores/indexes are simply created.
 
 const NAME = 'grow-db';
-const VERSION = 1;
+const VERSION = 2;   // v2: accounts + speech
 
 // [store name, options, indexes]
 const SCHEMA = [
@@ -17,6 +17,8 @@ const SCHEMA = [
   ['photos', { keyPath: 'id', autoIncrement: true }, ['date']],
   ['routines', { keyPath: 'id', autoIncrement: true }],
   ['kv', { keyPath: 'k' }],                                        // settings + encrypted Discipline data
+  ['accounts', { keyPath: 'id', autoIncrement: true }],             // Savings, SIP, Personal… (v2)
+  ['speech', { keyPath: 'id', autoIncrement: true }, ['date']],     // speaking practice sessions (v2)
 ];
 export const STORES = SCHEMA.map(s => s[0]);
 
@@ -31,7 +33,7 @@ function open() {
         for (const i of idx) if (!os.indexNames.contains(i)) os.createIndex(i, i);
       }
     };
-    r.onsuccess = () => resolve(r.result);
+    r.onsuccess = () => { r.result.onversionchange = () => r.result.close(); resolve(r.result); };
     r.onerror = () => reject(r.error);
   }));
 }

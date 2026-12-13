@@ -44,7 +44,7 @@ export const progressScreen = {
     const t = today();
 
     // Streak cards
-    const sc = [['workout', 'Workout', mods.workout], ['posture', 'Posture', mods.workout], ['meditation', 'Meditation', mods.meditation], ['journal', 'Journal', mods.journal]]
+    const sc = [['workout', 'Workout', mods.workout], ['posture', 'Posture', mods.workout], ['meditation', 'Meditation', mods.meditation], ['journal', 'Journal', mods.journal], ['speak', 'Speaking', mods.speak]]
       .filter(c => c[2]).map(([k, l]) => `<div class="sc"><div class="row"><span>${l}</span>${icon('flame')}</div><b>${plural(streak(sets[k]), 'day')}</b><span>Best: ${bestStreak(sets[k])}</span></div>`).join('');
 
     // This month
