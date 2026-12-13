@@ -81,6 +81,13 @@ if ((await p.locator('.plan .todo').count()) !== 3) errors.push('tomorrow tab sh
 if (!(await p.textContent('.plan')).includes('Later')) errors.push('later section missing');
 await step('05b-plan-tomorrow');
 await tap('[data-act=todo-tab][data-v=today]');
+// An unfinished task from yesterday moves into today, with no "yesterday" label
+await p.evaluate(() => new Promise(res => { const r = indexedDB.open('grow-db'); r.onsuccess = () => { const d = new Date(); d.setDate(d.getDate() - 1);
+  const y = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  const tx = r.result.transaction('todos', 'readwrite'); tx.objectStore('todos').add({ text: 'Old unfinished task', created: y, day: y, done: null, goalId: null }); tx.oncomplete = () => { r.result.close(); res(); }; }; }));
+await p.reload(); await p.waitForSelector('.plan');
+if (!(await p.textContent('.plan')).includes('Old unfinished task')) errors.push('carried-over task missing from today');
+if (await p.locator('.plan em.old').count()) errors.push('carried-over task still has a date label');
 await tap('[data-act=habit-add]'); await p.fill(`${sheet} [name=name]`, 'Junk food'); await tap(`${sheet} [data-act=save]`);
 await p.waitForTimeout(400);
 await step('06-today-filled');

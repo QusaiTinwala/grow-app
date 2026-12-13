@@ -9,7 +9,8 @@ const FILES = [
   'js/screens/calendar.js', 'js/screens/goals.js', 'js/screens/progress.js', 'js/screens/photos.js',
   'js/screens/discipline.js', 'js/screens/settings.js', 'js/screens/speak.js',
 ];
-self.addEventListener('install', e => e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES))));
+// cache: 'reload' skips the browser's HTTP cache, so an update always stores the newest files.
+self.addEventListener('install', e => e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES.map(f => new Request(f, { cache: 'reload' }))))));
 self.addEventListener('activate', e => e.waitUntil(
   caches.keys().then(keys => Promise.all(keys.filter(k => k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim())));
 self.addEventListener('message', e => { if (e.data === 'skipWaiting') self.skipWaiting(); });

@@ -81,6 +81,8 @@ async function todoCard(date) {
   const gmap = Object.fromEntries(goals.map(g => [g.id, g]));
   const tom = addDays(date, 1);
   const byDay = (a, b) => planDay(a).localeCompare(planDay(b)) || a.id - b.id;
+  // Unfinished tasks from earlier days move to today
+  for (const t of todos) if (!t.done && planDay(t) < date) { t.day = date; await db.put('todos', t); }
   const todayList = todos.filter(t => (!t.done && planDay(t) <= date) || t.done === date)
     .sort((a, b) => (!!a.done - !!b.done) || byDay(a, b));
   const ahead = todos.filter(t => !t.done && planDay(t) > date).sort(byDay);
@@ -88,7 +90,6 @@ async function todoCard(date) {
   const doneN = todayList.filter(t => t.done).length;
   const row = t => {
     const tags = [], d = planDay(t);
-    if (!t.done && d < date) tags.push(`<em class="old">${diffDays(d, date) === 1 ? 'yesterday' : fmtDay(d, { day: 'numeric', month: 'short' })}</em>`);
     if (d > tom) tags.push(`<em class="old">${fmtDay(d, { weekday: 'short', day: 'numeric', month: 'short' })}</em>`);
     if (t.goalId && gmap[t.goalId]) tags.push(`<em>${icon('target')}${esc(gmap[t.goalId].title)}</em>`);
     return `<div class="todo ${t.done ? 'done' : ''}">
