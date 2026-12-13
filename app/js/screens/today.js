@@ -73,23 +73,41 @@ export const tileActions = {
   'tile-speak': () => go('#/speak'),
 };
 
+let todoTab = 'today';
+const planDay = t => t.day || t.created;
+
 async function todoCard(date) {
   const [todos, goals] = await Promise.all([db.all('todos'), db.all('goals')]);
   const gmap = Object.fromEntries(goals.map(g => [g.id, g]));
-  const list = todos.filter(t => !t.done || t.done === date)
-    .sort((a, b) => (!!a.done - !!b.done) || a.created.localeCompare(b.created) || a.id - b.id);
-  const doneN = list.filter(t => t.done).length;
-  const rows = list.map(t => {
-    const tags = [];
-    if (!t.done && t.created < date) tags.push(`<em class="old">${diffDays(t.created, date) === 1 ? 'yesterday' : fmtDay(t.created, { day: 'numeric', month: 'short' })}</em>`);
+  const tom = addDays(date, 1);
+  const byDay = (a, b) => planDay(a).localeCompare(planDay(b)) || a.id - b.id;
+  const todayList = todos.filter(t => (!t.done && planDay(t) <= date) || t.done === date)
+    .sort((a, b) => (!!a.done - !!b.done) || byDay(a, b));
+  const ahead = todos.filter(t => !t.done && planDay(t) > date).sort(byDay);
+  const tomList = ahead.filter(t => planDay(t) === tom), later = ahead.filter(t => planDay(t) > tom);
+  const doneN = todayList.filter(t => t.done).length;
+  const row = t => {
+    const tags = [], d = planDay(t);
+    if (!t.done && d < date) tags.push(`<em class="old">${diffDays(d, date) === 1 ? 'yesterday' : fmtDay(d, { day: 'numeric', month: 'short' })}</em>`);
+    if (d > tom) tags.push(`<em class="old">${fmtDay(d, { weekday: 'short', day: 'numeric', month: 'short' })}</em>`);
     if (t.goalId && gmap[t.goalId]) tags.push(`<em>${icon('target')}${esc(gmap[t.goalId].title)}</em>`);
     return `<div class="todo ${t.done ? 'done' : ''}">
       <button class="cb ${t.done ? 'on' : ''}" data-act="todo-toggle" data-id="${t.id}" aria-label="Done">${t.done ? icon('check') : ''}</button>
       <button class="tt" data-act="todo-edit" data-id="${t.id}">${esc(t.text)}</button>${tags.join('')}</div>`;
-  }).join('');
-  return `<div class="card"><h3>Today's plan ${list.length ? `<small class="lnk">${doneN} of ${list.length}</small>` : ''}</h3>
-    ${rows || '<div class="empty">No tasks yet.</div>'}
-    <button class="add" data-act="todo-add">${icon('plus')} Add task</button></div>`;
+  };
+  const tab = todoTab;
+  const evening = new Date().getHours() >= 18;
+  const tabs = `<div class="ptabs">
+      <button class="${tab === 'today' ? 'on' : ''}" data-act="todo-tab" data-v="today">Today${todayList.length ? ` <small>${doneN}/${todayList.length}</small>` : ''}</button>
+      <button class="${tab === 'tomorrow' ? 'on' : ''}" data-act="todo-tab" data-v="tomorrow">Tomorrow${ahead.length ? ` <small>${ahead.length}</small>` : ''}</button></div>`;
+  const body = tab === 'today'
+    ? `${todayList.map(row).join('') || '<div class="empty">No tasks for today.</div>'}
+       <div class="row"><button class="add" data-act="todo-add">${icon('plus')} Add task</button>
+       ${evening && !tomList.length ? `<button class="link-btn" data-act="todo-tab" data-v="tomorrow">Plan tomorrow ${icon('chevron-right')}</button>` : ''}</div>`
+    : `${tomList.map(row).join('') || `<div class="empty">Nothing planned for ${fmtDay(tom, { weekday: 'long' })} yet. Plan it tonight, wake up and execute.</div>`}
+       ${later.length ? `<div class="flabel">Later</div>${later.map(row).join('')}` : ''}
+       <button class="add" data-act="todo-add" data-day="${tom}">${icon('plus')} Add task for tomorrow</button>`;
+  return `<div class="card plan">${tabs}${body}</div>`;
 }
 
 async function quitCard() {
@@ -121,7 +139,8 @@ const commonActions = {
     rerender();
   },
   async 'todo-edit'(el) { S.todoSheet(await db.get('todos', +el.dataset.id)); },
-  'todo-add': () => S.todoSheet(),
+  'todo-add': el => S.todoSheet(null, el.dataset.day),
+  'todo-tab'(el) { todoTab = el.dataset.v; rerender(); },
   'habit-add': () => S.habitNewSheet(),
   'habit-open': el => S.habitSheet(+el.dataset.id),
   'backup-now': () => exportBackup(),

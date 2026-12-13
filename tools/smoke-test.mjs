@@ -69,6 +69,18 @@ await tap(`${sheet} [data-act=save]`);
 await tap('[data-act=todo-add]'); await p.fill(`${sheet} [name=text]`, 'Posture routine 15 min'); await tap(`${sheet} [data-act=save]`);
 await tap('[data-act=todo-add]'); await p.fill(`${sheet} [name=text]`, 'Pay electricity bill'); await tap(`${sheet} [data-act=save]`);
 await tap('[data-act=todo-toggle]');
+// Plan tomorrow: one from the Today tab's sheet ("Tomorrow"), one from the Tomorrow tab, one on a later date
+await tap('[data-act=todo-add]'); await p.fill(`${sheet} [name=text]`, 'Swim 1 km'); await tap(`${sheet} [data-group=when] .opt >> nth=1`); await tap(`${sheet} [data-act=save]`);
+if ((await p.locator('.plan .todo').count()) !== 2) errors.push('tomorrow task showed on today');
+await tap('[data-act=todo-tab][data-v=tomorrow]');
+await tap('[data-act=todo-add][data-day]'); await p.fill(`${sheet} [name=text]`, 'Record 2 reels'); await tap(`${sheet} [data-act=save]`);
+await tap('[data-act=todo-add][data-day]'); await p.fill(`${sheet} [name=text]`, 'Call CA'); await tap(`${sheet} [data-group=when] [data-v=other]`);
+await p.evaluate(() => { const d = new Date(); d.setDate(d.getDate() + 4); document.querySelector('.sheet-wrap.open [name=day]').value = d.toISOString().slice(0, 10); });
+await tap(`${sheet} [data-act=save]`);
+if ((await p.locator('.plan .todo').count()) !== 3) errors.push('tomorrow tab should list 3 (2 tomorrow + 1 later), got ' + await p.locator('.plan .todo').count());
+if (!(await p.textContent('.plan')).includes('Later')) errors.push('later section missing');
+await step('05b-plan-tomorrow');
+await tap('[data-act=todo-tab][data-v=today]');
 await tap('[data-act=habit-add]'); await p.fill(`${sheet} [name=name]`, 'Junk food'); await tap(`${sheet} [data-act=save]`);
 await p.waitForTimeout(400);
 await step('06-today-filled');

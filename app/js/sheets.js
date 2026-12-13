@@ -3,7 +3,7 @@ import { db } from './db.js';
 import { icon } from './icons.js';
 import { openSheet, closeSheet, rerender, toast } from './core.js';
 import { getDay, patchDay, habitStats } from './data.js';
-import { esc, fmtMins, fmtDay, relDay, today, num, val, pick , rating, options } from './util.js';
+import { esc, fmtMins, fmtDay, relDay, today, addDays, num, val, pick , rating, options } from './util.js';
 
 const head = (title, sub) => `<h2 class="sh-title">${title}</h2>${sub ? `<div class="sh-sub">${sub}</div>` : ''}`;
 const buttons = (left = '') => `<div class="sh-actions">${left}<button class="btn" data-act="save">Save</button></div>`;
@@ -126,23 +126,42 @@ export async function screenSheet(date) {
 }
 
 // ---- To-do ----------------------------------------------------------------
-export async function todoSheet(todo) {
-  const t = todo || { text: '', created: today(), done: null, goalId: null };
+export async function todoSheet(todo, day) {
+  const t0 = today(), tom = addDays(t0, 1);
+  const t = todo || { text: '', created: t0, day: day || t0, done: null, goalId: null };
   const goals = (await db.all('goals')).filter(g => !g.done);
+  const planned = t.day || t.created;
+  const when0 = planned <= t0 ? t0 : planned === tom ? tom : 'other';
   openSheet({
     html: `${head(t.id ? 'Edit task' : 'New task')}
       <input class="input" name="text" placeholder="What do you want to get done?" value="${esc(t.text)}" autocomplete="off">
+      <div class="flabel">When</div>
+      ${options('when', [[t0, 'Today'], [tom, 'Tomorrow'], ['other', 'Pick a date']], when0)}
+      <input class="input" type="date" name="day" min="${t0}" value="${planned > tom ? planned : addDays(t0, 2)}" style="margin-top:8px;${when0 === 'other' ? '' : 'display:none'}">
       ${goals.length ? `<div class="flabel">Part of a goal? (optional)</div>${options('goal', goals.map(g => [g.id, esc(g.title)]), t.goalId ?? '', 'toggle wrap')}` : ''}
       ${buttons(t.id ? `<button class="btn ghost danger" data-act="del">${icon('trash-2')}</button>` : '')}`,
-    mount: el => { if (!t.id) setTimeout(() => el.querySelector('[name=text]').focus(), 250); el.querySelector('[name=text]').addEventListener('keydown', e => { if (e.key === 'Enter') el.querySelector('[data-act=save]').click(); }); },
+    mount: el => {
+      if (!t.id) setTimeout(() => el.querySelector('[name=text]').focus(), 250);
+      el.querySelector('[name=text]').addEventListener('keydown', e => { if (e.key === 'Enter') el.querySelector('[data-act=save]').click(); });
+      el.querySelector('[data-group=when]').addEventListener('picked', e => {
+        el.querySelector('[name=day]').style.display = e.currentTarget.dataset.v === 'other' ? '' : 'none';
+      });
+    },
     actions: {
       async save(_, e) {
         const el = e.target.closest('.sheet');
         t.text = val(el, 'text');
         if (!t.text) return toast('Type a task');
+        const when = pick(el, 'when');
+        if (when !== when0 || when === 'other') {
+          const d = when === 'other' ? val(el, 'day') : when;
+          if (!d) return toast('Pick a date');
+          t.day = d < t0 ? t0 : d;
+        }
         t.goalId = num(pick(el, 'goal'));
         await db.put('todos', t);
-        done(todo ? 'Task updated' : 'Task added');
+        const d = t.day || t.created;
+        done(`${todo ? 'Task updated' : 'Task added'}${d === tom ? ' for tomorrow' : d > tom ? ` for ${fmtDay(d)}` : ''}`);
       },
       async del() { await db.del('todos', t.id); done('Task deleted'); },
     },
