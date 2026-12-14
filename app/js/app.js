@@ -1,4 +1,5 @@
 // Entry point: registers screens, applies the theme, starts offline support.
+window.__growStep?.('app code loaded');
 import { register, route, toast } from './core.js';
 import { todayScreen, dayScreen } from './screens/today.js';
 import { workoutScreen } from './screens/workout.js';

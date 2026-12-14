@@ -30,15 +30,24 @@
 // Safety net: if the app hasn't drawn anything after a few seconds, offer ways to recover.
 (function () {
   var errs = window.__growErrors = window.__growErrors || [];
+  var t0 = Date.now(), trace = window.__growTrace = [];
+  window.__growStep = function (s) { trace.push(((Date.now() - t0) / 1000).toFixed(1) + 's ' + s); };
+  __growStep('page loaded');
   addEventListener('error', function (e) {
     var t = e.target && e.target !== window && (e.target.src || e.target.href);
     errs.push(t ? 'Could not load ' + t : (e.message || 'Error') + (e.filename ? ' (' + e.filename.split('/').pop() + ':' + e.lineno + ')' : ''));
   }, true);
   addEventListener('unhandledrejection', function (e) { errs.push('Promise: ' + (e.reason && (e.reason.stack || e.reason.message) || e.reason)); });
   function details(cb) {
-    var info = ['Errors:'].concat(errs.length ? errs : ['(none recorded)'], ['', 'Page: ' + location.href, 'Browser: ' + navigator.userAgent, 'Online: ' + navigator.onLine]);
-    if (!window.caches) return cb(info.join('\n'));
-    caches.keys().then(function (k) { info.push('Saved app copies: ' + (k.join(', ') || 'none')); cb(info.join('\n')); }, function () { cb(info.join('\n')); });
+    var info = ['Errors:'].concat(errs.length ? errs : ['(none recorded)'], ['', 'Steps:'], trace, ['', 'Page: ' + location.href, 'Browser: ' + navigator.userAgent, 'Online: ' + navigator.onLine]);
+    var sw = navigator.serviceWorker, jobs = [];
+    info.push('Controlled by: ' + (sw && sw.controller ? sw.controller.scriptURL.split('/').pop() + ' (' + sw.controller.state + ')' : 'none'));
+    if (sw && sw.getRegistration) jobs.push(sw.getRegistration().then(function (r) {
+      info.push('Offline helper: ' + (r ? ['active', 'waiting', 'installing'].map(function (k) { return k + '=' + (r[k] ? r[k].state : '-'); }).join(' ') : 'not registered'));
+    }));
+    if (window.caches) jobs.push(caches.keys().then(function (k) { info.push('Saved app copies: ' + (k.join(', ') || 'none')); }));
+    var done = false, fin = function () { if (!done) { done = true; cb(info.join('\n')); } };
+    Promise.all(jobs).then(fin, fin); setTimeout(fin, 2500);
   }
   window.__growRescue = function () {
     var box = document.getElementById('rescue'); if (!box) return;
@@ -49,6 +58,7 @@
     var r = b.getAttribute('data-r');
     if (r === 'reload') location.reload();
     if (r === 'copy') details(function (t) {
+      document.getElementById('rescue-log').textContent = t;
       (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(function () { b.textContent = 'Copied ✓ Paste it to Claude'; }, function () { b.textContent = 'Select the text below and copy it'; });
     });
     if (r === 'repair') {
@@ -60,7 +70,7 @@
         .then(function () { location.replace(location.pathname + '#/'); location.reload(); });
     }
   });
-  setTimeout(function () { if (!window.__growReady) window.__growRescue(); }, 8000);
+  setTimeout(function () { if (!window.__growReady) { __growStep('rescue shown (app not drawn yet)'); window.__growRescue(); } }, 10000);
 })();
 </script>
 <script type="module" src="js/app.js"></script>

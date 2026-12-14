@@ -1,2 +1,2 @@
 // Bump this for big releases (the publish workflow stamps the offline cache automatically).
-export const APP_VERSION = '1.4.1';
+export const APP_VERSION = '1.4.2';

@@ -169,6 +169,8 @@ let curDate = null;
 
 // Each home card loads on its own: if one breaks, the others still show.
 async function safe(name, fn) {
+  const step = window.__growReady ? () => {} : (window.__growStep || (() => {}));
+  step('card: ' + name);
   try { return await fn(); }
   catch (e) {
     console.error(name, e);

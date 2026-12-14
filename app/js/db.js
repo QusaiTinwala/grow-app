@@ -25,6 +25,9 @@ export const STORES = SCHEMA.map(s => s[0]);
 let _db;
 function open() {
   return (_db ??= new Promise((resolve, reject) => {
+    const step = window.__growStep || (() => {});
+    step('opening saved data');
+    const timer = setTimeout(() => { _db = null; step('saved data did not respond'); reject(new Error('Saved data did not respond in 10 s. Close Grow and Chrome completely, then open Grow again.')); }, 10000);
     const r = indexedDB.open(NAME, VERSION);
     r.onupgradeneeded = () => {
       const d = r.result;
@@ -33,9 +36,9 @@ function open() {
         for (const i of idx) if (!os.indexNames.contains(i)) os.createIndex(i, i);
       }
     };
-    r.onsuccess = () => { r.result.onversionchange = () => r.result.close(); resolve(r.result); };
-    r.onerror = () => { _db = null; reject(r.error); };
-    r.onblocked = () => { _db = null; reject(new Error('Your data is busy: another copy of Grow is open (app or Chrome tab). Close it and try again.')); };
+    r.onsuccess = () => { clearTimeout(timer); step('saved data open'); r.result.onversionchange = () => r.result.close(); resolve(r.result); };
+    r.onerror = () => { clearTimeout(timer); _db = null; reject(r.error); };
+    r.onblocked = () => { clearTimeout(timer); _db = null; step('saved data blocked'); reject(new Error('Your data is busy: another copy of Grow is open (app or Chrome tab). Close it and try again.')); };
   }));
 }
 

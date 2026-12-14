@@ -30,6 +30,8 @@ export async function route() {
 async function draw(top) {
   const my = ++token, y = window.scrollY;
   let html;
+  const step = window.__growReady ? () => {} : (window.__growStep || (() => {}));
+  step('drawing screen ' + (location.hash || '#/'));
   try {
     html = await Promise.race([cur.render(...curArgs),
       new Promise((_, rej) => setTimeout(() => rej(new Error('Screen took too long to load')), 12000))]);
@@ -42,6 +44,7 @@ async function draw(top) {
   }
   if (my !== token) return;
   $view().innerHTML = html;
+  if (!window.__growReady) { step('screen drawn'); const r = document.getElementById('rescue'); if (r) r.hidden = true; }
   window.__growReady = true;
   drawNav(cur.nav);
   cur.mount?.($view(), ...curArgs);
