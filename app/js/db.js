@@ -34,7 +34,8 @@ function open() {
       }
     };
     r.onsuccess = () => { r.result.onversionchange = () => r.result.close(); resolve(r.result); };
-    r.onerror = () => reject(r.error);
+    r.onerror = () => { _db = null; reject(r.error); };
+    r.onblocked = () => { _db = null; reject(new Error('Your data is busy: another copy of Grow is open (app or Chrome tab). Close it and try again.')); };
   }));
 }
 

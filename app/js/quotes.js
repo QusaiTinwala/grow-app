@@ -16,7 +16,8 @@ const SESSION = Math.random().toString(36).slice(2);
 export async function getQuote(mode = 'twice', next = false) {
   const night = isNight();
   const slot = mode === 'open' ? 'open-' + SESSION : today() + (night ? '-n' : '-m');
-  const st = await db.getKV('quoteState', { seen: [], slot: '', q: '' });
+  let st = await db.getKV('quoteState', null);
+  if (!st || typeof st !== 'object' || !Array.isArray(st.seen)) st = { seen: [], slot: '', q: '' };
   if (!next && st.slot === slot && st.q) return parse(st.q);
 
   const pool = night ? [...NIGHT, ...GENERAL] : [...MORNING, ...GENERAL];

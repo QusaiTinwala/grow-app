@@ -18,6 +18,51 @@
 <div id="sheets"></div>
 <div id="toast" role="status"></div>
 <button id="update" hidden>✨ Update ready — tap to refresh</button>
+<div id="rescue" hidden style="position:fixed;inset:0;z-index:99;overflow:auto;padding:28px 20px;background:#0e1116;color:#eef1f6;font:15px/1.5 system-ui,sans-serif">
+  <h2 style="margin:0 0 6px;font-size:22px">Grow didn't start properly</h2>
+  <p style="margin:0 0 16px;color:#8b93a7">Your data is safe. It is stored separately and none of these buttons delete it.</p>
+  <button data-r="reload" style="display:block;width:100%;margin:0 0 10px;padding:14px;border:0;border-radius:14px;background:#4f8cff;color:#fff;font-size:16px;font-weight:700">Try again</button>
+  <button data-r="repair" style="display:block;width:100%;margin:0 0 10px;padding:14px;border:0;border-radius:14px;background:#232835;color:#eef1f6;font-size:16px;font-weight:700">Repair app (re-download app files)</button>
+  <button data-r="copy" style="display:block;width:100%;margin:0 0 16px;padding:14px;border:0;border-radius:14px;background:#232835;color:#eef1f6;font-size:16px;font-weight:700">Copy error details</button>
+  <pre id="rescue-log" style="white-space:pre-wrap;word-break:break-word;font-size:12px;color:#8b93a7;background:#181c24;padding:12px;border-radius:12px"></pre>
+</div>
+<script>
+// Safety net: if the app hasn't drawn anything after a few seconds, offer ways to recover.
+(function () {
+  var errs = window.__growErrors = window.__growErrors || [];
+  addEventListener('error', function (e) {
+    var t = e.target && e.target !== window && (e.target.src || e.target.href);
+    errs.push(t ? 'Could not load ' + t : (e.message || 'Error') + (e.filename ? ' (' + e.filename.split('/').pop() + ':' + e.lineno + ')' : ''));
+  }, true);
+  addEventListener('unhandledrejection', function (e) { errs.push('Promise: ' + (e.reason && (e.reason.stack || e.reason.message) || e.reason)); });
+  function details(cb) {
+    var info = ['Errors:'].concat(errs.length ? errs : ['(none recorded)'], ['', 'Page: ' + location.href, 'Browser: ' + navigator.userAgent, 'Online: ' + navigator.onLine]);
+    if (!window.caches) return cb(info.join('\n'));
+    caches.keys().then(function (k) { info.push('Saved app copies: ' + (k.join(', ') || 'none')); cb(info.join('\n')); }, function () { cb(info.join('\n')); });
+  }
+  window.__growRescue = function () {
+    var box = document.getElementById('rescue'); if (!box) return;
+    box.hidden = false; details(function (t) { document.getElementById('rescue-log').textContent = t; });
+  };
+  document.addEventListener('click', function (e) {
+    var b = e.target.closest && e.target.closest('#rescue [data-r]'); if (!b) return;
+    var r = b.getAttribute('data-r');
+    if (r === 'reload') location.reload();
+    if (r === 'copy') details(function (t) {
+      (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(function () { b.textContent = 'Copied ✓ Paste it to Claude'; }, function () { b.textContent = 'Select the text below and copy it'; });
+    });
+    if (r === 'repair') {
+      b.textContent = 'Repairing…';
+      var sw = navigator.serviceWorker && navigator.serviceWorker.getRegistrations ? navigator.serviceWorker.getRegistrations() : Promise.resolve([]);
+      sw.then(function (regs) { return Promise.all(regs.map(function (x) { return x.unregister(); })); })
+        .then(function () { return window.caches ? caches.keys().then(function (k) { return Promise.all(k.map(function (n) { return caches.delete(n); })); }) : 0; })
+        .catch(function () {})
+        .then(function () { location.replace(location.pathname + '#/'); location.reload(); });
+    }
+  });
+  setTimeout(function () { if (!window.__growReady) window.__growRescue(); }, 8000);
+})();
+</script>
 <script type="module" src="js/app.js"></script>
 </body>
 </html>

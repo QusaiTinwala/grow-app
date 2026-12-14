@@ -30,10 +30,19 @@ export async function route() {
 async function draw(top) {
   const my = ++token, y = window.scrollY;
   let html;
-  try { html = await cur.render(...curArgs); }
-  catch (e) { console.error(e); html = `<div class="card">Something went wrong: ${e.message}</div>`; }
+  try {
+    html = await Promise.race([cur.render(...curArgs),
+      new Promise((_, rej) => setTimeout(() => rej(new Error('Screen took too long to load')), 12000))]);
+  } catch (e) {
+    console.error(e);
+    if (my !== token) return;
+    (window.__growErrors ||= []).push(String(e?.stack || e));
+    html = `<div class="card warn-card"><span><b>Something went wrong on this screen.</b> <small>${String(e?.message || e).replace(/[<>&]/g, '')}</small></span></div>
+      <button class="btn wide" onclick="window.__growRescue && window.__growRescue()">Repair options</button>`;
+  }
   if (my !== token) return;
   $view().innerHTML = html;
+  window.__growReady = true;
   drawNav(cur.nav);
   cur.mount?.($view(), ...curArgs);
   window.scrollTo(0, top ? 0 : y);

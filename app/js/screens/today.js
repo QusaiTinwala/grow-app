@@ -167,26 +167,36 @@ const commonActions = {
 };
 let curDate = null;
 
+// Each home card loads on its own: if one breaks, the others still show.
+async function safe(name, fn) {
+  try { return await fn(); }
+  catch (e) {
+    console.error(name, e);
+    (window.__growErrors ||= []).push(`${name}: ${e?.message || e}`);
+    return `<div class="card warn-card">${icon('info')} <span><b>${name}</b> couldn't load. Other parts of the app are fine. <small>${esc(e?.message || e)}</small></span></div>`;
+  }
+}
+
 export const todayScreen = {
   nav: 'today',
   async render() {
     const date = curDate = today();
     const mods = await getModules();
-    const sets = await loadSets();
-    const name = (await db.getKV('name', '')).trim();
+    const sets = await loadSets().catch(() => ({}));
+    const name = String(await db.getKV('name', '') || '').trim();
     const chips = [['workout', 'Workout', mods.workout], ['meditation', 'Meditation', mods.meditation], ['posture', 'Posture', mods.workout], ['journal', 'Journal', mods.journal], ['speak', 'Speaking', mods.speak], ['body', 'Weigh-in', mods.body]]
-      .filter(c => c[2]).map(([k, l]) => `<div class="chip">${icon('flame')}${streak(sets[k])} <span>${l}</span></div>`).join('');
+      .filter(c => c[2]).map(([k, l]) => `<div class="chip">${icon('flame')}${sets[k] ? streak(sets[k]) : 0} <span>${l}</span></div>`).join('');
     return `
       <div class="hdr"><div><div class="sub">${fmtLong(date)}</div><h1>${greeting()}${name ? `, ${esc(name)}` : ''}</h1></div>
         <button class="iconbtn" data-act="go" data-go="#/settings" aria-label="Settings">${icon('settings')}</button></div>
-      ${await quoteCard()}
-      ${await backupBanner()}
-      ${mods.money ? await sipBanner() : ''}
-      ${await goalHero()}
-      ${mods.todo ? await todoCard(date) : ''}
+      ${await safe('Quote', quoteCard)}
+      ${await safe('Backup reminder', backupBanner)}
+      ${mods.money ? await safe('SIP reminder', sipBanner) : ''}
+      ${await safe('Goals', goalHero)}
+      ${mods.todo ? await safe("Today's plan", () => todoCard(date)) : ''}
       <div class="sec">Log</div>
-      ${await logButtons(date, mods)}
-      ${mods.quit ? await quitCard() : ''}
+      ${await safe('Log buttons', () => logButtons(date, mods))}
+      ${mods.quit ? await safe('Quitting', quitCard) : ''}
       <div class="sec">Streaks</div><div class="chips">${chips}</div>`;
   },
   mount(root) {
